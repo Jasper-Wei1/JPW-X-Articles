@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X Articles Importer</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand-mark" aria-hidden="true">X</div>
+        <div>
+          <h1>导入 X Articles</h1>
+          <p>仅写入当前空白草稿</p>
+        </div>
+      </header>
+
+      <section class="article-summary" aria-live="polite">
+        <span class="eyebrow">剪贴板文章</span>
+        <strong id="article-title">正在读取...</strong>
+        <span id="article-meta">请稍候</span>
+      </section>
+
+      <div id="status" class="status" role="status">正在检查当前页面</div>
+
+      <textarea
+        id="paste-fallback"
+        class="paste-fallback"
+        aria-label="粘贴 Obsidian 文章数据"
+        placeholder="点击这里，然后按 Command+V"
+        rows="3"
+        hidden
+      ></textarea>
+
+      <button id="import-button" class="primary" type="button" disabled>
+        导入到当前草稿
+      </button>
+      <button id="refresh-button" class="secondary" type="button">
+        重新读取剪贴板
+      </button>
+
+      <p class="boundary">已有内容的草稿会被拒绝；扩展不会发布文章。</p>
+    </main>
+    <script src="dist/popup.js"></script>
+  </body>
+</html>

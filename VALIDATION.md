@@ -1,0 +1,102 @@
+# Validation Record
+
+## Local Runtime Validation
+
+Validated on 2026-07-16 with Obsidian 1.12.7 on macOS.
+
+- The latest `main.js` was unloaded and loaded through Obsidian's plugin manager.
+- Obsidian's Third-party plugins page showed safe mode disabled and `X Articles Preview` installed at version `0.1.0`.
+- After the final production build, the plugin was reloaded again with Obsidian's `Reload plugins` control.
+- The right-side preview followed the active long article and rendered its title, headings, lists, links, quotes, and fenced blocks.
+- The reloaded preview rendered the current 8,977-character GPT Live article, including its fenced `text` blocks and per-block copy buttons.
+- The title and body clipboard actions were present after reload.
+- Clicking `Copy body` after that reload produced the full Markdown fallback in the macOS clipboard with heading markers, ordered and unordered lists, blank lines, and fenced code intact.
+- Enhanced HTML wrote `text/html` plus Markdown `text/plain` fallback.
+- Basic HTML wrote the same content with plain `<pre><code>` blocks.
+- Markdown mode wrote the complete fenced Markdown sample as `text/plain`.
+- Markdown `##` maps to clipboard `<h1>` and `###` maps to clipboard `<h2>` so X receives its supported Heading and Subheading block levels.
+- Inline code is copied as ordinary text.
+- A real vault PNG was copied through the preview image button and read back as `image/png` with 2,039,659 bytes.
+
+Automated verification:
+
+```bash
+npm run check
+```
+
+Current result on 2026-07-18: both TypeScript configurations passed, both production builds passed, and 26 tests passed across 7 test files.
+
+## X Articles Draft Validation
+
+Status: completed on 2026-07-16. All three clipboard modes failed the full X Articles acceptance criteria.
+
+The test ran in the signed-in `@Jasper_Wei1` account after explicit action-time approval. An existing real draft titled `gpt` was discovered and left untouched. A separate unpublished synthetic draft was created at:
+
+`https://x.com/compose/articles/edit/2077770913873801217`
+
+Use a single draft with the title `X Articles Preview 验收测试`. Add a plain marker before each paste:
+
+1. `A Markdown`
+2. `B Basic HTML`
+3. `C Enhanced HTML`
+
+After all three pastes, wait for autosave, return to the draft list, and reopen the draft before judging results.
+
+| Check | Markdown | Basic HTML | Enhanced HTML |
+| --- | --- | --- | --- |
+| Heading and Subheading persist | Fail: Markdown stays literal | Fail: flattened to ordinary body | Fail: flattened to ordinary body |
+| Bold, italic, strikethrough, link | Fail: Markdown stays literal | Pass | Pass |
+| Ordered and unordered lists | Fail: markers stay literal | Fail: flattened to ordinary body | Fail: flattened to ordinary body |
+| Quote formatting | Fail: marker stays literal | Fail: flattened to ordinary body | Fail: flattened to ordinary body |
+| `text` block is native X code | Fail: fences stay literal | Fail | Fail |
+| `bash` block is native X code | Fail: fences stay literal | Fail | Fail |
+| Language labels persist | Fail | Fail | Fail |
+| X copy button preserves multiline code | Fail: no native copy button | Fail: no native copy button | Fail: no native copy button |
+| Draft survives save and reopen | Pass, with literal Markdown | Pass, with failed block import unchanged | Pass, with failed block import unchanged |
+
+After reopening, DOM inspection found 44 Draft.js blocks and only the `longform-unstyled` block class. It found zero Heading blocks, zero Subheading blocks, zero ordered or unordered list blocks, zero quote blocks, zero `<pre>` elements, zero `<code>` elements, and zero code copy buttons. Basic and Enhanced HTML preserved inline bold, italic, strikethrough, and links, but each complete HTML paste was flattened into one ordinary body block. Enhanced `data-language` and `class="language-*"` attributes made no difference.
+
+### Native X code-block round-trip probe
+
+An additional in-scope probe inserted a real X `bash` code block through X's own Insert > Code dialog. The resulting editor block used an atomic, non-editable Draft.js block with `data-testid="markdown-code-block"`, a `language-bash` `<code>` element, a language label, and X's `Copy to clipboard` button.
+
+Copying the editor exposed only two clipboard MIME types: `text/plain` and `text/html`. No X-specific or Draft.js-specific MIME type was present. The native block's exact generated HTML was then pasted back into the same synthetic draft under `D Native DOM HTML`. X flattened its own copied code-block DOM into an ordinary `longform-unstyled` body block. The round trip produced zero atomic code blocks.
+
+This rules out the current clipboard-only Obsidian plugin approach for native X code blocks: even X's own rendered code-block HTML is not accepted as a native block on paste. Reaching the original native-code requirement now needs a separately approved product-boundary change, such as a browser extension that operates X's editor controls or a private/internal X integration. The existing real draft titled `gpt` was not modified.
+
+## Chrome Extension Build Status
+
+Status on 2026-07-18: local implementation, automated verification, and real X end-to-end validation complete.
+
+The approved companion architecture is:
+
+- Obsidian writes a versioned `XAP_EXTENSION_V1` payload containing the title and normalized body Markdown.
+- The MV3 Chrome extension reads that payload from the local clipboard.
+- The extension refuses any draft that already contains a title, body text, or native code block.
+- Heading, Subheading, quote, ordered-list, and unordered-list blocks use X editor controls.
+- Fenced code uses X's `Insert > Code` dialog and never relies on clipboard HTML round-tripping.
+- All fenced code uses X's default Plain Text language in V1. Code content and native copy buttons persist, but language-specific syntax highlighting does not.
+- Images remain explicit position placeholders and are inserted manually from Obsidian.
+- The extension does not log in, create a draft, publish, or call private X APIs.
+
+Automated coverage verifies payload parsing, Markdown-to-block planning, inline rich-text HTML, the Plain Text code-language warning, image placeholders, the current project article conversion, and both production bundles.
+
+The mandatory live acceptance test loaded the unpacked extension, created separate unpublished synthetic drafts, imported the built-in Chrome-extension validation sample, waited for autosave, returned to the draft list, and reopened the exact final draft. Existing real content remained untouched.
+
+Final passing draft:
+
+`https://x.com/compose/articles/edit/2078432252766375936`
+
+Live DOM and visual checks passed for:
+
+- The article title persisted as `X Articles Preview 验收测试`.
+- Two `longform-header-one` blocks and one `longform-header-two` block persisted.
+- Bold, italic, strikethrough, and the X Articles help link persisted as inline rich text.
+- One unordered list and one ordered list persisted, each with both expected items.
+- One native `longform-blockquote` persisted.
+- Two native X code blocks persisted with `data-testid="markdown-code-block"`, `language-text`, and one native copy button each.
+- Multiline code, indentation, a blank line, `<`, `&`, and quoted shell text persisted exactly.
+- The introduction and rich-text paragraph each occurred exactly once; no duplicate paragraph was appended.
+- After autosave, the draft appeared in the draft list, reopened by its exact ID, and passed the same DOM checks again.
+
+The live test also established a V1 product boundary: X's programming-language search only reacted to browser-level trusted typing. Ordinary extension DOM events could display `bash` in the search box without producing the `Bash` option. To avoid broad debugger permissions and unreliable imports, V1 deliberately inserts every fenced block as native X Plain Text. A future language-highlighting feature needs a separately approved implementation path.

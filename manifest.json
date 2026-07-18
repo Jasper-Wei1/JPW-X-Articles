@@ -1,0 +1,9 @@
+{
+  "id": "x-articles-preview",
+  "name": "X Articles Preview",
+  "version": "0.1.0",
+  "minAppVersion": "1.12.0",
+  "description": "Preview Obsidian Markdown for X Articles and copy compatibility-limited rich text.",
+  "author": "Jasper Wei",
+  "isDesktopOnly": true
+}

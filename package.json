@@ -1,0 +1,29 @@
+{
+  "name": "x-articles-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:plugin && npm run build:extension",
+    "build:plugin": "node esbuild.config.mjs production",
+    "build:extension": "node chrome-extension/esbuild.config.mjs production",
+    "check:plugin": "tsc --noEmit",
+    "check:extension": "tsc -p chrome-extension/tsconfig.json --noEmit",
+    "dev": "node esbuild.config.mjs",
+    "test": "vitest run",
+    "check": "npm run check:plugin && npm run check:extension && npm test && npm run build"
+  },
+  "dependencies": {
+    "markdown-it": "^14.1.0"
+  },
+  "devDependencies": {
+    "@codemirror/view": "6.38.6",
+    "@types/chrome": "^0.0.326",
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "obsidian": "latest",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

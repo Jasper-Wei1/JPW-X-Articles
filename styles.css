@@ -1,0 +1,204 @@
+.xap-view .view-content {
+  padding: 0;
+}
+
+.xap-view .xap-toolbar {
+  align-items: center;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.xap-view .xap-toolbar button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+  min-height: 34px;
+}
+
+.xap-view .xap-button-icon {
+  display: inline-flex;
+}
+
+.xap-view .xap-button-icon svg {
+  height: 15px;
+  width: 15px;
+}
+
+.xap-view .xap-warnings {
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: 10px 14px;
+}
+
+.xap-view .xap-warning-heading {
+  align-items: center;
+  color: var(--text-warning);
+  display: flex;
+  font-weight: var(--font-semibold);
+  gap: 6px;
+}
+
+.xap-view .xap-warning-heading svg {
+  height: 15px;
+  width: 15px;
+}
+
+.xap-view .xap-warnings ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.xap-view .xap-article {
+  box-sizing: border-box;
+  color: var(--text-normal);
+  line-height: 1.65;
+  margin: 0 auto;
+  max-width: 760px;
+  padding: 22px clamp(16px, 5%, 38px) 64px;
+  width: 100%;
+}
+
+.xap-view .xap-article h1 {
+  font-size: 2em;
+  letter-spacing: 0;
+  line-height: 1.2;
+  margin: 0 0 28px;
+  overflow-wrap: anywhere;
+}
+
+.xap-view .xap-article h2 {
+  font-size: 1.45em;
+  letter-spacing: 0;
+  line-height: 1.3;
+  margin: 32px 0 12px;
+}
+
+.xap-view .xap-article h3 {
+  font-size: 1.18em;
+  letter-spacing: 0;
+  line-height: 1.35;
+  margin: 26px 0 10px;
+}
+
+.xap-view .xap-article p {
+  margin: 0 0 16px;
+}
+
+.xap-view .xap-article ul,
+.xap-view .xap-article ol {
+  margin: 0 0 18px;
+  padding-left: 24px;
+}
+
+.xap-view .xap-article blockquote {
+  border-left: 3px solid var(--text-muted);
+  color: var(--text-muted);
+  margin: 20px 0;
+  padding: 2px 0 2px 18px;
+}
+
+.xap-view .xap-article a {
+  color: var(--link-color);
+}
+
+.xap-view .xap-minor-heading {
+  margin-top: 22px;
+}
+
+.xap-view .xap-code-block {
+  background: #17191f;
+  border: 1px solid #2f333b;
+  border-radius: 8px;
+  color: #f1f3f5;
+  margin: 22px 0;
+  overflow: hidden;
+}
+
+.xap-view .xap-code-header {
+  align-items: center;
+  background: #2a2d33;
+  display: flex;
+  font-family: var(--font-monospace);
+  font-size: 0.82em;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 8px 0 14px;
+}
+
+.xap-view .xap-code-header button {
+  color: #d7d9dc;
+}
+
+.xap-view .xap-code-block pre {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  margin: 0;
+  overflow-x: auto;
+  padding: 18px 20px;
+  white-space: pre-wrap;
+}
+
+.xap-view .xap-code-block code {
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-monospace);
+  font-size: 0.92em;
+  overflow-wrap: normal;
+}
+
+.xap-view .xap-image {
+  display: block;
+  margin: 24px 0;
+}
+
+.xap-view .xap-image img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+
+.xap-view .xap-image-caption {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  justify-content: space-between;
+  min-height: 34px;
+}
+
+.xap-view .xap-image-placeholder {
+  display: block;
+}
+
+.xap-view .xap-missing-image {
+  color: var(--text-error);
+}
+
+.xap-view .xap-empty {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+  min-height: 260px;
+  padding: 28px;
+  text-align: center;
+}
+
+.xap-view .xap-empty-icon svg {
+  height: 28px;
+  width: 28px;
+}
