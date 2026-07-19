@@ -31,4 +31,25 @@ describe("Chrome extension import plan", () => {
       "代码块已按 Plain Text 插入，代码内容和复制按钮会保留"
     ]);
   });
+
+  it("includes Markdown tables in the import summary", () => {
+    const plan = buildImportPlan({
+      markdown: "| A | B |\n| --- | --- |\n| 1 | 2 |",
+      title: "表格文章",
+      version: 1
+    });
+
+    expect(plan.blocks).toHaveLength(1);
+    expect(plan.blocks[0]).toMatchObject({
+      columns: 2,
+      kind: "table",
+      markdown: "| A | B |\n| --- | --- |\n| 1 | 2 |",
+      rows: 2,
+      text: "A\tB\n1\t2"
+    });
+    expect(summarizePlan(plan)).toBe("1 个内容块 · 1 个表格");
+    expect(plan.warnings).toEqual([
+      "X 原生表格会保留行列、文本和链接，但会移除单元格内的粗体等强调格式"
+    ]);
+  });
 });

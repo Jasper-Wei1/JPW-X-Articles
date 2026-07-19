@@ -24,7 +24,22 @@ Automated verification:
 npm run check
 ```
 
-Current result on 2026-07-18: both TypeScript configurations passed, both production builds passed, and 26 tests passed across 7 test files.
+Current result on 2026-07-19: both TypeScript configurations passed, both production builds passed, and 29 tests passed across 7 test files. Markdown table coverage now verifies preview HTML, clipboard HTML, inline formatting inside cells, extension import planning, TSV fallback text, and table counts in the popup summary.
+
+## Markdown Table Validation
+
+Status on 2026-07-19: completed. Native table behavior was probed in unpublished synthetic draft `2078823106819633152`; the rebuilt extension then passed end-to-end import and persistence validation in draft `2078826147379576832`.
+
+- The Obsidian converter now emits semantic `table`, `thead`, `tbody`, `tr`, `th`, and `td` HTML instead of leaving pipe syntax as an ordinary paragraph.
+- The preview renders wide tables in a horizontally scrollable layout.
+- Direct rich-text HTML paste was rejected as an implementation path: X flattened the entire table into one ordinary Draft.js block with zero `table`, `tr`, `th`, or `td` nodes and discarded the cell bold mark.
+- X exposes a native `Insert > Table` control with a `1 x 1` through `10 x 10` size grid. The resulting table is an atomic, non-editable Draft.js block.
+- Its `Edit block` dialog accepts the full Markdown table source and preserves row/column structure, header cells, text, and links. X removes bold and other emphasis marks inside table cells.
+- The Chrome extension now uses that native size-selector and Markdown-editor workflow instead of clipboard HTML for tables.
+- Tables larger than `10 x 10` are rejected before import with an explicit size error.
+- The final imported draft contained exactly one atomic native table, four rows, three header cells, nine body cells, and the expected 12 cell values.
+- The text before and after the table each appeared exactly once, and the table link persisted.
+- After autosave and a full page reload, the same native table structure and content were restored from X without flattening or duplication.
 
 ## X Articles Draft Validation
 

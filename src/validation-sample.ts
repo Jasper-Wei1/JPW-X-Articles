@@ -16,6 +16,11 @@ export const VALIDATION_SAMPLE_MARKDOWN = `# ${VALIDATION_SAMPLE_TITLE}
 
 > 这是一段用于验证缩进或引用效果的文字。
 
+| 工具 | 用途 | 状态 |
+| --- | --- | --- |
+| Obsidian | 编辑 **Markdown** | 本地 |
+| X Articles | [发布长文](https://x.com/compose/articles) | 在线 |
+
 ### 次级标题
 
 图片将在正文中保留手动插入位置：

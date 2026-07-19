@@ -17,6 +17,9 @@ export function buildImportPlan(payload: XArticlesExtensionPayload): ImportPlan 
   if (blocks.some((block) => block.kind === "code" && block.language !== "text")) {
     warnings.push("代码块已按 Plain Text 插入，代码内容和复制按钮会保留");
   }
+  if (blocks.some((block) => block.kind === "table")) {
+    warnings.push("X 原生表格会保留行列、文本和链接，但会移除单元格内的粗体等强调格式");
+  }
 
   return {
     blocks,
@@ -28,8 +31,10 @@ export function buildImportPlan(payload: XArticlesExtensionPayload): ImportPlan 
 export function summarizePlan(plan: ImportPlan): string {
   const codeCount = plan.blocks.filter((block) => block.kind === "code").length;
   const listCount = plan.blocks.filter((block) => block.kind === "list").length;
+  const tableCount = plan.blocks.filter((block) => block.kind === "table").length;
   const details = [`${plan.blocks.length} 个内容块`];
   if (listCount > 0) details.push(`${listCount} 个列表`);
+  if (tableCount > 0) details.push(`${tableCount} 个表格`);
   if (codeCount > 0) details.push(`${codeCount} 个代码块`);
   return details.join(" · ");
 }

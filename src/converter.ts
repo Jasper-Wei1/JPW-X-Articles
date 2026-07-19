@@ -34,8 +34,6 @@ const markdown = new MarkdownIt({
   typographer: false
 });
 
-markdown.disable("table");
-
 const defaultImageRenderer =
   markdown.renderer.rules.image ??
   ((tokens: Token[], index: number, options, _env, self: Renderer) =>
@@ -251,7 +249,7 @@ function decodeImageSource(source: string): string {
 function detectUnsupported(markdownSource: string): ArticleWarning[] {
   const warnings: ArticleWarning[] = [];
   if (/^\s*\|?.+\|.+\n\s*\|?\s*:?-{3,}/mu.test(markdownSource)) {
-    addWarning(warnings, "table", "检测到 Markdown 表格，第一版不会转换为 X 表格。可以改成列表后再复制。");
+    addWarning(warnings, "table", "检测到 Markdown 表格；“复制到扩展”会生成 X 原生表格，“复制正文”仍可能被 X 压平。");
   }
   if (/^\s*>\s*\[![^\]]+\]/mu.test(markdownSource)) {
     addWarning(warnings, "callout", "检测到 Obsidian Callout，第一版只会按普通引用文本处理。");

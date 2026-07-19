@@ -102,6 +102,32 @@ describe("X Articles conversion", () => {
     });
   });
 
+  it("renders Markdown tables in previews and rich clipboard HTML", () => {
+    const document = convertArticle({
+      bodyMarkdown: [
+        "# 标题",
+        "",
+        "| 工具 | 用途 |",
+        "| --- | --- |",
+        "| **Obsidian** | [写作](https://obsidian.md) |",
+        "| X Articles | 发布 |"
+      ].join("\n"),
+      fileName: "fallback.md",
+      fullMarkdown: "# 标题"
+    });
+
+    expect(document.previewHtml).toContain("<table>");
+    expect(document.previewHtml).toContain("<th>工具</th>");
+    expect(document.previewHtml).toContain("<strong>Obsidian</strong>");
+    expect(document.clipboardHtml).toContain('<a href="https://obsidian.md">写作</a>');
+    expect(document.clipboardHtmlBasic).toContain("<tbody>");
+    expect(document.clipboardText).toContain("| **Obsidian** | [写作](https://obsidian.md) |");
+    expect(document.warnings).toContainEqual({
+      kind: "table",
+      message: "检测到 Markdown 表格；“复制到扩展”会生成 X 原生表格，“复制正文”仍可能被 X 压平。"
+    });
+  });
+
   it("supports Obsidian and Markdown images with placeholders", () => {
     const document = convertArticle({
       bodyMarkdown: "# 标题\n\n![[素材/截图.png|操作截图]]\n\n![远程图](https://example.com/a.jpg)",

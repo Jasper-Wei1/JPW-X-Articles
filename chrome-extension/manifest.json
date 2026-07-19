@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "X Articles Importer",
   "description": "把 X Articles Preview 从 Obsidian 复制的文章导入当前空白 X Articles 草稿。",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "permissions": ["activeTab", "clipboardRead"],
   "host_permissions": ["https://x.com/*"],
   "action": {

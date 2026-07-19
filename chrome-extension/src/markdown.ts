@@ -9,7 +9,12 @@ export interface RichText {
 export type ArticleBlock =
   | ({ kind: "heading" | "paragraph" | "quote" | "subheading" } & RichText)
   | { items: RichText[]; kind: "list"; ordered: boolean }
+  | ({ columns: number; kind: "table"; markdown: string; rows: number } & RichText)
   | { kind: "code"; language: string; text: string };
+
+interface TableCell extends RichText {
+  markdown: string;
+}
 
 const markdown = new MarkdownIt({
   breaks: false,
@@ -17,8 +22,6 @@ const markdown = new MarkdownIt({
   linkify: false,
   typographer: false
 });
-
-markdown.disable("table");
 markdown.renderer.rules.code_inline = (tokens, index) => escapeHtml(tokens[index].content);
 markdown.renderer.rules.image = (tokens, index) => {
   const token = tokens[index];
@@ -81,6 +84,14 @@ export function parseMarkdownBlocks(source: string): ArticleBlock[] {
       continue;
     }
 
+    if (token.type === "table_open") {
+      const end = findMatchingClose(tokens, index, "table_open", "table_close");
+      const table = collectTable(tokens, index + 1, end);
+      if (table.text.trim()) blocks.push({ ...table, kind: "table" });
+      index = end;
+      continue;
+    }
+
     if (token.type === "fence" || token.type === "code_block") {
       blocks.push({
         kind: "code",
@@ -96,6 +107,81 @@ export function parseMarkdownBlocks(source: string): ArticleBlock[] {
   }
 
   return blocks.filter((block) => block.kind === "code" || block.kind === "list" || block.text.trim());
+}
+
+function collectTable(
+  tokens: Token[],
+  start: number,
+  end: number
+): RichText & { columns: number; markdown: string; rows: number } {
+  const headerRows: TableCell[][] = [];
+  const bodyRows: TableCell[][] = [];
+  let section: "body" | "head" = "body";
+  let currentRow: TableCell[] | undefined;
+
+  for (let index = start; index < end; index += 1) {
+    const token = tokens[index];
+    if (token.type === "thead_open") section = "head";
+    if (token.type === "tbody_open") section = "body";
+    if (token.type === "tr_open") currentRow = [];
+    if ((token.type === "th_open" || token.type === "td_open") && currentRow) {
+      const inline = tokens[index + 1];
+      currentRow.push(inline?.type === "inline"
+        ? { ...renderInline(inline), markdown: inline.content.trim() }
+        : { html: "", markdown: "", text: "" });
+    }
+    if (token.type === "tr_close" && currentRow) {
+      (section === "head" ? headerRows : bodyRows).push(currentRow);
+      currentRow = undefined;
+    }
+  }
+
+  const html = [
+    "<table>",
+    renderTableSection("thead", "th", headerRows),
+    renderTableSection("tbody", "td", bodyRows),
+    "</table>"
+  ].join("");
+  const text = [...headerRows, ...bodyRows]
+    .map((row) => row.map((cell) => cell.text.replace(/\s*\n\s*/gu, " ").trim()).join("\t"))
+    .join("\n");
+  const columns = Math.max(0, ...[...headerRows, ...bodyRows].map((row) => row.length));
+  const rows = headerRows.length + bodyRows.length;
+  return {
+    columns,
+    html,
+    markdown: renderTableMarkdown(headerRows[0] ?? [], bodyRows, columns),
+    rows,
+    text
+  };
+}
+
+function renderTableSection(
+  section: "thead" | "tbody",
+  cellTag: "th" | "td",
+  rows: TableCell[][]
+): string {
+  if (rows.length === 0) return "";
+  const content = rows
+    .map((row) => `<tr>${row.map((cell) => `<${cellTag}>${cell.html}</${cellTag}>`).join("")}</tr>`)
+    .join("");
+  return `<${section}>${content}</${section}>`;
+}
+
+function renderTableMarkdown(
+  header: TableCell[],
+  bodyRows: TableCell[][],
+  columns: number
+): string {
+  const renderRow = (row: TableCell[]) => {
+    const cells = Array.from({ length: columns }, (_, index) => row[index]?.markdown ?? "");
+    return `| ${cells.join(" | ")} |`;
+  };
+  return [
+    renderRow(header),
+    `| ${Array.from({ length: columns }, () => "---").join(" | ")} |`,
+    ...bodyRows.map(renderRow)
+  ].join("\n");
 }
 
 function collectListItems(tokens: Token[], start: number, end: number): RichText[] {

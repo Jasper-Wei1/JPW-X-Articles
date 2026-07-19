@@ -30,16 +30,17 @@ type TextUnitKind =
 
 type EditorUnit =
   | ({ kind: TextUnitKind } & RichText)
-  | { kind: "code"; language: string; text: string };
+  | { kind: "code"; language: string; text: string }
+  | { columns: number; kind: "table"; markdown: string; rows: number; text: string };
 
 export function probeEditor(): EditorProbe {
   const title = requireElement<HTMLTextAreaElement>(SELECTORS.title, "没有找到 X Articles 标题输入框");
   const body = requireElement<HTMLElement>(SELECTORS.body, "没有找到 X Articles 正文编辑器");
   const titleCharacters = title.value.trim().length;
   const bodyCharacters = editorText(body).length;
-  const hasCodeBlock = Boolean(body.querySelector(SELECTORS.codeBlock));
+  const hasNativeBlock = Boolean(body.querySelector(`${SELECTORS.codeBlock}, table`));
   return {
-    blank: titleCharacters === 0 && bodyCharacters === 0 && !hasCodeBlock,
+    blank: titleCharacters === 0 && bodyCharacters === 0 && !hasNativeBlock,
     bodyCharacters,
     titleCharacters
   };
@@ -82,6 +83,15 @@ function validateRequiredControls(blocks: ArticleBlock[]): void {
   if (blocks.some((block) => block.kind === "code")) {
     requireElement(SELECTORS.insertMenu, "X 编辑器缺少插入菜单，页面结构可能已经更新");
   }
+  if (blocks.some((block) => block.kind === "table")) {
+    requireElement(SELECTORS.insertMenu, "X 编辑器缺少插入菜单，页面结构可能已经更新");
+  }
+  const oversizedTable = blocks.find((block) =>
+    block.kind === "table" && (block.rows > 10 || block.columns > 10)
+  );
+  if (oversizedTable?.kind === "table") {
+    throw new Error(`X 原生表格最多支持 10 x 10，当前表格为 ${oversizedTable.rows} x ${oversizedTable.columns}`);
+  }
 }
 
 function flattenBlocks(blocks: ArticleBlock[]): EditorUnit[] {
@@ -96,6 +106,14 @@ function flattenBlocks(blocks: ArticleBlock[]): EditorUnit[] {
           kind: block.ordered ? "ordered-list" : "unordered-list"
         });
       }
+    } else if (block.kind === "table") {
+      units.push({
+        columns: block.columns,
+        kind: "table",
+        markdown: block.markdown,
+        rows: block.rows,
+        text: block.text
+      });
     } else {
       units.push({ ...normalizeRichText(block), kind: block.kind });
     }
@@ -111,18 +129,24 @@ function normalizeRichText(rich: RichText): RichText {
 }
 
 function isTextUnit(unit: EditorUnit): unit is EditorUnit & { kind: TextUnitKind } {
-  return unit.kind !== "code";
+  return unit.kind !== "code" && unit.kind !== "table";
 }
 
 async function insertUnits(body: HTMLElement, units: EditorUnit[]): Promise<void> {
   let activeToggle: "ordered-list" | "quote" | "unordered-list" | undefined;
 
   for (const unit of units) {
-    if (!isTextUnit(unit)) {
+    if (unit.kind === "code") {
       activeToggle = await prepareTextKind(body, "paragraph", activeToggle);
       await insertCodeBlock(body, unit.text);
       continue;
     }
+    if (unit.kind === "table") {
+      activeToggle = await prepareTextKind(body, "paragraph", activeToggle);
+      await insertTableBlock(body, unit);
+      continue;
+    }
+    if (!isTextUnit(unit)) continue;
     activeToggle = await prepareTextKind(body, unit.kind, activeToggle);
     await pasteTextUnit(body, unit);
     if (unit.kind === "ordered-list" || unit.kind === "unordered-list") {
@@ -178,7 +202,8 @@ async function pasteTextUnit(
   unit: EditorUnit & { kind: TextUnitKind }
 ): Promise<void> {
   focusEditorEnd(body);
-  const before = editorText(body).length;
+  const before = editorContentLength(body);
+  const expected = contentLength(unit.text);
   const clipboardData = new DataTransfer();
   clipboardData.setData("text/html", unit.html);
   clipboardData.setData("text/plain", unit.text);
@@ -188,7 +213,7 @@ async function pasteTextUnit(
     clipboardData
   }));
   await waitForCondition(
-    () => editorText(body).length >= before + unit.text.length,
+    () => editorContentLength(body) >= before + expected,
     1_500,
     `X 编辑器没有接收正文：${unit.text.slice(0, 30)}`
   );
@@ -221,6 +246,62 @@ async function insertCodeBlock(body: HTMLElement, code: string): Promise<void> {
     await waitForCondition(() => !document.contains(dialog), 3_000, "X 代码块插入没有完成");
   } catch (error) {
     closeDialog(dialog);
+    throw error;
+  }
+  focusEditorEnd(body);
+  await pause();
+}
+
+async function insertTableBlock(
+  body: HTMLElement,
+  table: Extract<EditorUnit, { kind: "table" }>
+): Promise<void> {
+  const before = body.querySelectorAll("table").length;
+  const insertMenu = requireElement<HTMLButtonElement>(SELECTORS.insertMenu, "没有找到 X 插入菜单");
+  insertMenu.click();
+  const tableItem = await waitForText(["表格", "Table"], 2_000);
+  tableItem.click();
+
+  const sizeDialog = await waitForElement<HTMLElement>('[role="dialog"]', 2_000);
+  const sizeButton = [...sizeDialog.querySelectorAll<HTMLButtonElement>("button")].find((button) => {
+    const label = button.getAttribute("aria-label") ?? "";
+    return new RegExp(`${table.rows}\\s*[x×]\\s*${table.columns}`, "iu").test(label);
+  });
+  if (!sizeButton) {
+    closeDialog(sizeDialog);
+    throw new Error(`X 表格尺寸选择器不支持 ${table.rows} x ${table.columns}`);
+  }
+  sizeButton.click();
+  await waitForCondition(() => !document.contains(sizeDialog), 2_000, "X 表格尺寸选择没有完成");
+  await waitForCondition(
+    () => body.querySelectorAll("table").length === before + 1,
+    2_000,
+    "X 没有插入原生表格"
+  );
+
+  const tables = body.querySelectorAll("table");
+  const insertedTable = tables[tables.length - 1];
+  const tableBlock = insertedTable?.closest<HTMLElement>('[data-block="true"]');
+  const editButton = findAriaLabelButton(["编辑块", "Edit block"], tableBlock ?? undefined);
+  if (!editButton) throw new Error("X 原生表格缺少编辑按钮");
+  editButton.click();
+
+  const editorDialog = await waitForElement<HTMLElement>('[role="dialog"]', 2_000);
+  const textarea = editorDialog.querySelector<HTMLTextAreaElement>("textarea");
+  if (!textarea) throw new Error("X 表格对话框缺少 Markdown 输入框");
+  try {
+    setNativeValue(textarea, table.markdown);
+    const update = findTextElement(["更新", "Update"], editorDialog);
+    if (!update) throw new Error("X 表格对话框缺少更新按钮");
+    update.click();
+    await waitForCondition(() => !document.contains(editorDialog), 3_000, "X 表格更新没有完成");
+    await waitForCondition(() => {
+      const currentTables = body.querySelectorAll("table");
+      const current = currentTables[currentTables.length - 1];
+      return Boolean(current && contentLength(editorText(current as HTMLElement)) >= contentLength(table.text));
+    }, 2_000, "X 原生表格内容不完整");
+  } catch (error) {
+    closeDialog(editorDialog);
     throw error;
   }
   focusEditorEnd(body);
@@ -269,6 +350,14 @@ function editorText(body: HTMLElement): string {
   return (body.innerText || body.textContent || "").replace(/\u200B/gu, "").trim();
 }
 
+function editorContentLength(body: HTMLElement): number {
+  return contentLength(editorText(body));
+}
+
+function contentLength(value: string): number {
+  return value.replace(/\s/gu, "").length;
+}
+
 function setNativeValue(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   const prototype = element instanceof HTMLTextAreaElement
     ? HTMLTextAreaElement.prototype
@@ -305,6 +394,16 @@ function findTextElement(
   );
   return [...candidates].find((candidate) => {
     return labels.some((label) => candidate.textContent?.trim().toLowerCase() === label.toLowerCase());
+  });
+}
+
+function findAriaLabelButton(
+  labels: string[],
+  root: ParentNode = document
+): HTMLButtonElement | undefined {
+  return [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => {
+    const label = button.getAttribute("aria-label")?.trim().toLowerCase() ?? "";
+    return labels.some((candidate) => candidate.toLowerCase() === label);
   });
 }
 

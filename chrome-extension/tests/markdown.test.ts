@@ -52,4 +52,23 @@ describe("Chrome extension Markdown parser", () => {
     });
     expect(blocks[1]).toMatchObject({ kind: "code", language: "typescript" });
   });
+
+  it("creates one rich-text block for a Markdown table", () => {
+    const blocks = parseMarkdownBlocks([
+      "| 工具 | 用途 |",
+      "| --- | --- |",
+      "| **Obsidian** | [写作](https://obsidian.md) |",
+      "| X Articles | 发布 |"
+    ].join("\n"));
+
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).toEqual({
+      columns: 2,
+      html: '<table><thead><tr><th>工具</th><th>用途</th></tr></thead><tbody><tr><td><strong>Obsidian</strong></td><td><a href="https://obsidian.md">写作</a></td></tr><tr><td>X Articles</td><td>发布</td></tr></tbody></table>',
+      kind: "table",
+      markdown: "| 工具 | 用途 |\n| --- | --- |\n| **Obsidian** | [写作](https://obsidian.md) |\n| X Articles | 发布 |",
+      rows: 3,
+      text: "工具\t用途\nObsidian\t写作\nX Articles\t发布"
+    });
+  });
 });

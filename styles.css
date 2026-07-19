@@ -107,6 +107,29 @@
   padding: 2px 0 2px 18px;
 }
 
+.xap-view .xap-article table {
+  border-collapse: collapse;
+  display: block;
+  margin: 20px 0;
+  max-width: 100%;
+  overflow-x: auto;
+  width: max-content;
+}
+
+.xap-view .xap-article th,
+.xap-view .xap-article td {
+  border: 1px solid var(--background-modifier-border);
+  min-width: 96px;
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.xap-view .xap-article th {
+  background: var(--background-secondary);
+  font-weight: var(--font-semibold);
+}
+
 .xap-view .xap-article a {
   color: var(--link-color);
 }
