@@ -1,5 +1,6 @@
 import MarkdownIt from "markdown-it";
 import type Token from "markdown-it/lib/token.mjs";
+import type { XArticlesExtensionImage } from "../../src/extension-payload";
 
 export interface RichText {
   html: string;
@@ -10,7 +11,8 @@ export type ArticleBlock =
   | ({ kind: "heading" | "paragraph" | "quote" | "subheading" } & RichText)
   | { items: RichText[]; kind: "list"; ordered: boolean }
   | ({ columns: number; kind: "table"; markdown: string; rows: number } & RichText)
-  | { kind: "code"; language: string; text: string };
+  | { kind: "code"; language: string; text: string }
+  | { image: XArticlesExtensionImage; kind: "image" };
 
 interface TableCell extends RichText {
   markdown: string;
@@ -30,7 +32,10 @@ markdown.renderer.rules.image = (tokens, index) => {
   return `【插入图片：${escapeHtml(label)}】`;
 };
 
-export function parseMarkdownBlocks(source: string): ArticleBlock[] {
+export function parseMarkdownBlocks(
+  source: string,
+  images: readonly XArticlesExtensionImage[] = []
+): ArticleBlock[] {
   const tokens = markdown.parse(source, {});
   const blocks: ArticleBlock[] = [];
 
@@ -52,7 +57,10 @@ export function parseMarkdownBlocks(source: string): ArticleBlock[] {
 
     if (token.type === "paragraph_open") {
       const inline = tokens[index + 1];
-      if (inline?.type === "inline") blocks.push({ ...renderInline(inline), kind: "paragraph" });
+      if (inline?.type === "inline") {
+        const image = imageBlockFromInline(inline, images);
+        blocks.push(image ?? { ...renderInline(inline), kind: "paragraph" });
+      }
       index += 2;
       continue;
     }
@@ -106,7 +114,19 @@ export function parseMarkdownBlocks(source: string): ArticleBlock[] {
     }
   }
 
-  return blocks.filter((block) => block.kind === "code" || block.kind === "list" || block.text.trim());
+  return blocks.filter((block) =>
+    block.kind === "code" || block.kind === "image" || block.kind === "list" || block.text.trim()
+  );
+}
+
+function imageBlockFromInline(
+  token: Token,
+  images: readonly XArticlesExtensionImage[]
+): Extract<ArticleBlock, { kind: "image" }> | undefined {
+  const marker = token.content.trim().match(/^【XAP_IMAGE:(image-[1-9]\d*)】$/u);
+  if (!marker) return undefined;
+  const image = images.find((candidate) => candidate.id === marker[1]);
+  return image ? { image, kind: "image" } : undefined;
 }
 
 function collectTable(

@@ -52,4 +52,38 @@ describe("Chrome extension import plan", () => {
       "X 原生表格会保留行列、文本和链接，但会移除单元格内的粗体等强调格式"
     ]);
   });
+
+  it("includes uploaded image blocks in document order", () => {
+    const plan = buildImportPlan({
+      images: [{
+        alt: "操作图",
+        base64: "AQID",
+        filename: "step.png",
+        id: "image-1",
+        mimeType: "image/png"
+      }],
+      markdown: "导入前\n\n【XAP_IMAGE:image-1】\n\n导入后",
+      title: "图片文章",
+      version: 2
+    });
+
+    expect(plan.blocks.map((block) => block.kind)).toEqual(["paragraph", "image", "paragraph"]);
+    expect(summarizePlan(plan)).toBe("3 个内容块 · 1 张图片");
+    expect(plan.warnings).toEqual([]);
+  });
+
+  it("rejects a mismatched image marker", () => {
+    expect(() => buildImportPlan({
+      images: [{
+        alt: "操作图",
+        base64: "AQID",
+        filename: "step.png",
+        id: "image-1",
+        mimeType: "image/png"
+      }],
+      markdown: "正文",
+      title: "图片文章",
+      version: 2
+    })).toThrow("图片数据与正文位置不一致");
+  });
 });

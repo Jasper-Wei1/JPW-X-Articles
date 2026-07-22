@@ -53,6 +53,34 @@ describe("Chrome extension Markdown parser", () => {
     expect(blocks[1]).toMatchObject({ kind: "code", language: "typescript" });
   });
 
+  it("turns uniquely marked extension images into image blocks", () => {
+    const blocks = parseMarkdownBlocks([
+      "导入前文字",
+      "",
+      "【XAP_IMAGE:image-1】",
+      "",
+      "导入后文字"
+    ].join("\n"), [{
+      alt: "操作图",
+      base64: "AQID",
+      filename: "step.png",
+      id: "image-1",
+      mimeType: "image/png"
+    }]);
+
+    expect(blocks.map((block) => block.kind)).toEqual(["paragraph", "image", "paragraph"]);
+    expect(blocks[1]).toEqual({
+      image: {
+        alt: "操作图",
+        base64: "AQID",
+        filename: "step.png",
+        id: "image-1",
+        mimeType: "image/png"
+      },
+      kind: "image"
+    });
+  });
+
   it("creates one rich-text block for a Markdown table", () => {
     const blocks = parseMarkdownBlocks([
       "| 工具 | 用途 |",

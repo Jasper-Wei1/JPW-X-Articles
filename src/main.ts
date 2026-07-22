@@ -14,7 +14,12 @@ import {
 import { writeImageBlobClipboard, writeRichClipboard, writeTextClipboard } from "./clipboard";
 import { convertArticle, findFirstH1Line } from "./converter";
 import { inferImageMimeType, mimeTypeForPath } from "./image-mime";
-import { serializeExtensionPayload } from "./extension-payload";
+import {
+  isSupportedExtensionImageMimeType,
+  markdownWithImageMarkers,
+  serializeExtensionPayload,
+  type XArticlesExtensionImage
+} from "./extension-payload";
 import type { ArticleDocument, ArticleImage, ResolvedImage } from "./types";
 import { VALIDATION_SAMPLE_MARKDOWN } from "./validation-sample";
 
@@ -127,22 +132,8 @@ export default class XArticlesPreviewPlugin extends Plugin {
   }
 
   async copyImage(image: ArticleImage): Promise<void> {
-    if (image.localPath) {
-      const file = this.app.vault.getAbstractFileByPath(image.localPath);
-      if (!(file instanceof TFile)) throw new Error(`找不到本地图片：${image.filename}`);
-      const data = await this.app.vault.readBinary(file);
-      await writeImageBlobClipboard(new Blob([data], { type: mimeTypeForPath(file.name) }));
-      return;
-    }
-
-    if (image.remote) {
-      const response = await requestUrl({ url: image.url });
-      const mimeType = inferImageMimeType(response.headers["content-type"], image.url);
-      await writeImageBlobClipboard(new Blob([response.arrayBuffer], { type: mimeType }));
-      return;
-    }
-
-    throw new Error(`无法读取图片：${image.filename}`);
+    const { data, mimeType } = await this.readImage(image);
+    await writeImageBlobClipboard(new Blob([data], { type: mimeType }));
   }
 
   private async copyValidationSample(
@@ -199,6 +190,50 @@ export default class XArticlesPreviewPlugin extends Plugin {
       source: decodedSource,
       url: this.app.vault.getResourcePath(target)
     };
+  }
+
+  async buildExtensionPayload(document: ArticleDocument): Promise<string> {
+    const images = await Promise.all(document.images.map((image) => this.encodeImage(image)));
+    return serializeExtensionPayload({
+      images,
+      markdown: markdownWithImageMarkers(document.clipboardText, images),
+      title: document.title
+    });
+  }
+
+  private async encodeImage(image: ArticleImage): Promise<XArticlesExtensionImage> {
+    const { data, mimeType } = await this.readImage(image);
+    if (!isSupportedExtensionImageMimeType(mimeType)) {
+      throw new Error(`图片“${image.filename}”格式为 ${mimeType}，X 导入仅支持 PNG、JPEG、GIF 和 WebP`);
+    }
+    return {
+      alt: image.alt,
+      base64: arrayBufferToBase64(data),
+      filename: image.filename,
+      id: image.id,
+      mimeType
+    };
+  }
+
+  private async readImage(image: ArticleImage): Promise<{ data: ArrayBuffer; mimeType: string }> {
+    if (image.localPath) {
+      const file = this.app.vault.getAbstractFileByPath(image.localPath);
+      if (!(file instanceof TFile)) throw new Error(`找不到本地图片：${image.filename}`);
+      return {
+        data: await this.app.vault.readBinary(file),
+        mimeType: mimeTypeForPath(file.name)
+      };
+    }
+
+    if (image.remote) {
+      const response = await requestUrl({ url: image.url });
+      return {
+        data: response.arrayBuffer,
+        mimeType: inferImageMimeType(response.headers["content-type"], image.url)
+      };
+    }
+
+    throw new Error(`无法读取图片：${image.filename}`);
   }
 }
 
@@ -281,12 +316,11 @@ class XArticlesPreviewView extends ItemView {
     });
     setIcon(extensionButton.createSpan({ cls: "xap-button-icon" }), "puzzle");
     extensionButton.addEventListener("click", () => {
-      const payload = serializeExtensionPayload({
-        markdown: document.clipboardText,
-        title: document.title
-      });
-      void writeTextClipboard(payload)
-        .then(() => new Notice("文章已复制到 Chrome 扩展"))
+      void this.plugin.buildExtensionPayload(document)
+        .then((payload) => writeTextClipboard(payload))
+        .then(() => new Notice(document.images.length > 0
+          ? `文章和 ${document.images.length} 张图片已复制到 Chrome 扩展`
+          : "文章已复制到 Chrome 扩展"))
         .catch((error: unknown) => this.showCopyError(error));
     });
   }
@@ -353,4 +387,14 @@ function fileNameFromPath(value: string): string {
   } catch {
     return value.split("/").pop() || "image";
   }
+}
+
+function arrayBufferToBase64(data: ArrayBuffer): string {
+  const bytes = new Uint8Array(data);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
 }

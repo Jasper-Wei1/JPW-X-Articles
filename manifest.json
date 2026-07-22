@@ -1,9 +1,9 @@
 {
   "id": "x-articles-preview",
   "name": "X Articles Preview",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.12.0",
-  "description": "Preview Obsidian Markdown and import rich text, tables, and native blocks into X Articles.",
+  "description": "Preview Obsidian Markdown and import rich text, images, tables, and native blocks into X Articles.",
   "author": "Jasper Wei",
   "isDesktopOnly": true
 }

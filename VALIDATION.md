@@ -24,7 +24,7 @@ Automated verification:
 npm run check
 ```
 
-Current result on 2026-07-19: both TypeScript configurations passed, both production builds passed, and 29 tests passed across 7 test files. Markdown table coverage now verifies preview HTML, clipboard HTML, inline formatting inside cells, extension import planning, TSV fallback text, and table counts in the popup summary.
+Current result on 2026-07-22: both TypeScript configurations passed, both production builds passed, and 34 tests passed across 7 test files. Coverage includes V1/V2 extension payload parsing, image marker ordering, image-block import planning, image payload validation, Markdown table behavior, and table counts in the popup summary.
 
 ## Markdown Table Validation
 
@@ -40,6 +40,23 @@ Status on 2026-07-19: completed. Native table behavior was probed in unpublished
 - The final imported draft contained exactly one atomic native table, four rows, three header cells, nine body cells, and the expected 12 cell values.
 - The text before and after the table each appeared exactly once, and the table link persisted.
 - After autosave and a full page reload, the same native table structure and content were restored from X without flattening or duplication.
+
+## Inline Image Validation
+
+Status on 2026-07-22: completed. Images are now carried in the versioned `XAP_EXTENSION_V2` clipboard payload and inserted into the X Article body at their corresponding Markdown positions.
+
+- Obsidian reads local vault images or remote image bytes, then includes each image's stable marker ID, filename, alt text, MIME type, and Base64 bytes in the local clipboard payload.
+- The extension keeps backward support for `XAP_EXTENSION_V1` payloads. V2 image import accepts PNG, JPEG, GIF, and WebP; the plugin limits each image to `8 MiB` and all images in one import to `20 MiB`.
+- During import, a standalone image marker becomes an image block. The Chrome extension converts its payload bytes to a `File` and dispatches a file-bearing paste event to the X Article body, rather than using the page's cover-image file input.
+- X needs time to finish one pasted media block before accepting the next. The importer waits for the new body media node, then waits `1.5` seconds before continuing.
+- A first implementation that selected any `input[type=file]` was rejected: on the live page, the persistent matching input belongs to the 5:2 cover uploader. The body media input is transient and its synthetic file-selection event was not accepted by X.
+
+Live acceptance used unpublished draft [`2079933544965832705`](https://x.com/compose/articles/edit/2079933544965832705):
+
+- The article title and body imported successfully.
+- Two images appeared as body media blocks, not as a cover image.
+- The first image appeared after the section explaining Graph relationships; the second appeared after the following relationship paragraph and before `Graph 的重点不是节点更多`.
+- After waiting for autosave and reloading the draft, the title and both body images remained. DOM inspection found exactly two `img`/`video` elements inside the article composer.
 
 ## X Articles Draft Validation
 
@@ -85,14 +102,14 @@ Status on 2026-07-18: local implementation, automated verification, and real X e
 
 The approved companion architecture is:
 
-- Obsidian writes a versioned `XAP_EXTENSION_V1` payload containing the title and normalized body Markdown.
+- Obsidian writes a versioned `XAP_EXTENSION_V2` payload containing the title, normalized body Markdown, and eligible image bytes. The extension still reads `XAP_EXTENSION_V1` payloads without images.
 - The MV3 Chrome extension reads that payload from the local clipboard.
 - The extension refuses any draft that already contains a title, body text, or native code block.
 - Heading, Subheading, quote, ordered-list, and unordered-list blocks use X editor controls.
 - Fenced code uses X's `Insert > Code` dialog and never relies on clipboard HTML round-tripping.
 - All fenced code uses X's default Plain Text language in V1. Code content and native copy buttons persist, but language-specific syntax highlighting does not.
-- Images remain explicit position placeholders and are inserted manually from Obsidian.
-- The extension does not log in, create a draft, publish, or call private X APIs.
+- Eligible images are inserted at their marked body positions through X's regular media paste handling. The extension does not use the cover-image input.
+- The extension does not log in, create a draft, publish, or call private X APIs. Image transfer begins only when the user explicitly imports into the current empty draft.
 
 Automated coverage verifies payload parsing, Markdown-to-block planning, inline rich-text HTML, the Plain Text code-language warning, image placeholders, the current project article conversion, and both production bundles.
 

@@ -1,3 +1,4 @@
+import type { XArticlesExtensionImage } from "../../src/extension-payload";
 import type { ArticleBlock, RichText } from "./markdown";
 import type { EditorProbe, ImportResult } from "./messages";
 import type { ImportPlan } from "./import-plan";
@@ -31,6 +32,7 @@ type TextUnitKind =
 type EditorUnit =
   | ({ kind: TextUnitKind } & RichText)
   | { kind: "code"; language: string; text: string }
+  | { image: XArticlesExtensionImage; kind: "image" }
   | { columns: number; kind: "table"; markdown: string; rows: number; text: string };
 
 export function probeEditor(): EditorProbe {
@@ -86,6 +88,9 @@ function validateRequiredControls(blocks: ArticleBlock[]): void {
   if (blocks.some((block) => block.kind === "table")) {
     requireElement(SELECTORS.insertMenu, "X 编辑器缺少插入菜单，页面结构可能已经更新");
   }
+  if (blocks.some((block) => block.kind === "image")) {
+    requireElement(SELECTORS.body, "X 编辑器缺少正文图片粘贴区域，页面结构可能已经更新");
+  }
   const oversizedTable = blocks.find((block) =>
     block.kind === "table" && (block.rows > 10 || block.columns > 10)
   );
@@ -114,6 +119,8 @@ function flattenBlocks(blocks: ArticleBlock[]): EditorUnit[] {
         rows: block.rows,
         text: block.text
       });
+    } else if (block.kind === "image") {
+      units.push(block);
     } else {
       units.push({ ...normalizeRichText(block), kind: block.kind });
     }
@@ -129,7 +136,7 @@ function normalizeRichText(rich: RichText): RichText {
 }
 
 function isTextUnit(unit: EditorUnit): unit is EditorUnit & { kind: TextUnitKind } {
-  return unit.kind !== "code" && unit.kind !== "table";
+  return unit.kind !== "code" && unit.kind !== "image" && unit.kind !== "table";
 }
 
 async function insertUnits(body: HTMLElement, units: EditorUnit[]): Promise<void> {
@@ -146,6 +153,11 @@ async function insertUnits(body: HTMLElement, units: EditorUnit[]): Promise<void
       await insertTableBlock(body, unit);
       continue;
     }
+    if (unit.kind === "image") {
+      activeToggle = await prepareTextKind(body, "paragraph", activeToggle);
+      await insertImageBlock(body, unit.image);
+      continue;
+    }
     if (!isTextUnit(unit)) continue;
     activeToggle = await prepareTextKind(body, unit.kind, activeToggle);
     await pasteTextUnit(body, unit);
@@ -153,6 +165,31 @@ async function insertUnits(body: HTMLElement, units: EditorUnit[]): Promise<void
       activeToggle = undefined;
     }
   }
+}
+
+async function insertImageBlock(body: HTMLElement, image: XArticlesExtensionImage): Promise<void> {
+  focusEditorEnd(body);
+  const before = editorMediaCount(body);
+  const bytes = base64ToBytes(image.base64);
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  const file = new File([buffer], image.filename, { type: image.mimeType });
+  const clipboardData = new DataTransfer();
+  clipboardData.items.add(file);
+  body.dispatchEvent(new ClipboardEvent("paste", {
+    bubbles: true,
+    cancelable: true,
+    clipboardData
+  }));
+  await waitForCondition(
+    () => editorMediaCount(body) > before,
+    8_000,
+    `X 没有接收正文图片：${image.filename}`
+  );
+  // X keeps processing a newly pasted media block after its preview first appears.
+  // Starting the next file paste too soon causes X to silently drop it.
+  await pause(1_500);
+  focusEditorEnd(body);
 }
 
 async function prepareTextKind(
@@ -354,8 +391,19 @@ function editorContentLength(body: HTMLElement): number {
   return contentLength(editorText(body));
 }
 
+function editorMediaCount(body: HTMLElement): number {
+  return body.querySelectorAll("img, video").length;
+}
+
 function contentLength(value: string): number {
   return value.replace(/\s/gu, "").length;
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
 }
 
 function setNativeValue(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
